@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mangu Booth</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Space+Grotesk:wght@500;700&display=swap');
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .font-brand { font-family: 'Space Grotesk', sans-serif; }
+    .glass {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .filter-normal { filter: none; }
+    .filter-bw { filter: grayscale(100%); }
+    .filter-sepia { filter: sepia(60%) contrast(95%); }
+    .filter-vintage { filter: sepia(30%) hue-rotate(-30deg) saturate(140%); }
+    .filter-mono { filter: grayscale(100%) contrast(150%); }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between selection:bg-pink-500 selection:text-white">
+
+  <header class="p-4 md:p-6 border-b border-slate-800/80 flex justify-between items-center glass sticky top-0 z-50">
+    <div class="flex items-center gap-3">
+      <div class="p-2 bg-gradient-to-tr from-pink-500 to-violet-600 rounded-xl shadow-lg shadow-pink-500/20">
+        <i data-lucide="camera" class="w-6 h-6 text-white"></i>
+      </div>
+      <span class="text-xl font-extrabold font-brand bg-gradient-to-r from-pink-400 via-purple-300 to-indigo-400 bg-clip-text text-transparent">
+        Virtual Booth
+      </span>
+    </div>
+    <div id="statusBadge" class="hidden items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs font-semibold text-slate-400">
+      <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" id="statusDot"></span>
+      <span id="statusText">Menunggu teman...</span>
+    </div>
+  </header>
+
+  <main class="flex-1 flex items-center justify-center p-4 md:p-8">
+
+    <div id="lobbyScreen" class="w-full max-w-md p-8 rounded-3xl glass shadow-2xl space-y-6 text-center border border-white/10 relative overflow-hidden">
+      <div class="absolute -top-24 -left-24 w-48 h-48 bg-pink-500/20 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -right-24 w-48 h-48 bg-purple-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="space-y-2">
+        <h1 class="text-3xl font-bold tracking-tight text-white font-brand">Virtual Photobooth</h1>
+        <p class="text-slate-400 text-sm">Virtual Booth by Fajar for Chikaa!!!</p>
+      </div>
+
+      <div class="space-y-4 pt-2">
+        <button onclick="createRoom()" class="w-full py-3.5 px-4 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-bold rounded-xl shadow-lg shadow-pink-500/25 transition duration-200 flex items-center justify-center gap-2">
+          <i data-lucide="plus-circle" class="w-5 h-5"></i>
+          Buat Room Baru
+        </button>
+
+        <div class="flex items-center gap-3 my-4">
+          <div class="flex-1 h-px bg-slate-800"></div>
+          <span class="text-xs uppercase text-slate-500 font-semibold tracking-wider">atau gabung</span>
+          <div class="flex-1 h-px bg-slate-800"></div>
+        </div>
+
+        <div class="flex gap-2">
+          <input type="text" id="roomInput" placeholder="KODE ROOM" class="flex-1 bg-slate-900/90 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-pink-500 transition text-center font-mono tracking-widest uppercase">
+          <button onclick="joinRoom()" class="px-5 py-3 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-xl transition flex items-center gap-2">
+            Gabung
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="boothScreen" class="hidden w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+      <div class="lg:col-span-7 flex flex-col gap-4">
+        <div class="bg-slate-900/80 rounded-3xl p-4 border border-slate-800 overflow-hidden shadow-2xl relative">
+
+          <div id="videoContainer" class="grid grid-cols-2 gap-3 aspect-[4/3] bg-black rounded-2xl overflow-hidden relative filter-normal">
+
+            <div class="relative bg-slate-950 flex items-center justify-center overflow-hidden">
+              <video id="localVideo" autoplay playsinline muted class="w-full h-full object-cover transform -scale-x-100"></video>
+              <span class="absolute bottom-3 left-3 bg-slate-900/80 backdrop-blur text-slate-200 text-xs px-2.5 py-1 rounded-md font-medium">Kamu</span>
+            </div>
+
+            <div class="relative bg-slate-950 flex items-center justify-center overflow-hidden">
+              <video id="remoteVideo" autoplay playsinline class="w-full h-full object-cover transform -scale-x-100"></video>
+              <div id="remotePlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-500 gap-2 bg-slate-900">
+                <i data-lucide="user-x" class="w-8 h-8 animate-bounce"></i>
+                <span class="text-xs">Menunggu pasangan...</span>
+              </div>
+              <span class="absolute bottom-3 left-3 bg-slate-900/80 backdrop-blur text-slate-200 text-xs px-2.5 py-1 rounded-md font-medium">Teman Kamu</span>
+            </div>
+
+            <div id="countdownOverlay" class="absolute inset-0 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center z-20">
+              <span id="countdownNumber" class="text-9xl font-black text-pink-500 animate-ping font-brand">3</span>
+            </div>
+          </div>
+
+          <div class="mt-4 flex flex-wrap justify-between items-center gap-3 px-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-slate-400">Kode Room:</span>
+              <span id="displayRoomId" class="font-mono text-sm font-bold text-pink-400 bg-pink-500/10 px-2.5 py-1 rounded-lg border border-pink-500/20">------</span>
+              <button onclick="copyRoomCode()" class="text-slate-400 hover:text-white transition p-1" title="Salin Kode">
+                <i data-lucide="copy" class="w-4 h-4"></i>
+              </button>
+            </div>
+            
+            <button onclick="startPhotoboothSession()" id="snapBtn" class="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-bold rounded-xl shadow-lg shadow-pink-500/20 flex items-center justify-center gap-2 transition active:scale-95">
+              <i data-lucide="aperture" class="w-5 h-5"></i>
+              Mulai Foto (3 Pose)
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/80 rounded-2xl p-5 border border-slate-800 space-y-4">
+          <h3 class="text-sm font-bold text-slate-300 flex items-center gap-2">
+            <i data-lucide="sliders" class="w-4 h-4 text-pink-400"></i> Pengaturan Filter & Teks
+          </h3>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-2">Filter Foto</label>
+              <select id="filterSelect" onchange="changeFilter(this.value)" class="w-full bg-slate-950 border border-slate-800 text-slate-200 text-sm rounded-xl px-3 py-2.5 focus:outline-none focus:border-pink-500">
+                <option value="filter-normal">Normal / Asli</option>
+                <option value="filter-bw">Black & White</option>
+                <option value="filter-sepia">Warm Sepia</option>
+                <option value="filter-vintage">Vintage Tone</option>
+                <option value="filter-mono">High Contrast Mono</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-2">Teks Footer Strip</label>
+              <input type="text" id="footerTextInput" value="DUOBOOTH • 2026" oninput="updateFooterText(this.value)" placeholder="Tulis pesan..." class="w-full bg-slate-950 border border-slate-800 text-slate-200 text-sm rounded-xl px-3 py-2.5 focus:outline-none focus:border-pink-500">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 flex flex-col items-center gap-4">
+
+        <div class="w-full bg-slate-900/80 p-4 rounded-2xl border border-slate-800">
+          <label class="block text-xs font-semibold text-slate-400 mb-3 text-center">Pilih Tema Warna Frame Strip</label>
+          <div class="flex justify-center items-center gap-3">
+            <button onclick="setFrameColor('#1e293b', '#ffffff')" class="w-8 h-8 rounded-full bg-slate-800 border-2 border-white shadow hover:scale-110 transition" title="Dark Slate"></button>
+            <button onclick="setFrameColor('#ffffff', '#0f172a')" class="w-8 h-8 rounded-full bg-white border-2 border-slate-300 shadow hover:scale-110 transition" title="Classic White"></button>
+            <button onclick="setFrameColor('#fbcfe8', '#831843')" class="w-8 h-8 rounded-full bg-pink-200 border-2 border-pink-300 shadow hover:scale-110 transition" title="Sweet Pink"></button>
+            <button onclick="setFrameColor('#fef3c7', '#78350f')" class="w-8 h-8 rounded-full bg-amber-100 border-2 border-amber-200 shadow hover:scale-110 transition" title="Retro Cream"></button>
+            <button onclick="setFrameColor('#dcfce7', '#14532d')" class="w-8 h-8 rounded-full bg-emerald-100 border-2 border-emerald-200 shadow hover:scale-110 transition" title="Matcha Green"></button>
+            <button onclick="setFrameColor('#e0e7ff', '#3730a3')" class="w-8 h-8 rounded-full bg-indigo-100 border-2 border-indigo-200 shadow hover:scale-110 transition" title="Soft Lavender"></button>
+          </div>
+        </div>
+
+        <div id="stripPreview" class="w-64 p-3 rounded-2xl shadow-2xl flex flex-col gap-2.5 transition-all duration-300" style="background-color: #1e293b; color: #ffffff;">
+          <div id="slot1" class="w-full aspect-[16/9] bg-slate-950/40 rounded-lg border border-dashed border-white/20 flex items-center justify-center text-xs opacity-60">Pose 1</div>
+          <div id="slot2" class="w-full aspect-[16/9] bg-slate-950/40 rounded-lg border border-dashed border-white/20 flex items-center justify-center text-xs opacity-60">Pose 2</div>
+          <div id="slot3" class="w-full aspect-[16/9] bg-slate-950/40 rounded-lg border border-dashed border-white/20 flex items-center justify-center text-xs opacity-60">Pose 3</div>
+          
+          <div class="pt-2 text-center border-t border-current/10">
+            <p id="stripFooterPreview" class="font-brand text-[11px] tracking-widest font-bold uppercase opacity-80">DUOBOOTH • 2026</p>
+          </div>
+        </div>
+
+        <button id="downloadBtn" onclick="downloadStrip()" disabled class="w-64 py-3.5 bg-slate-800 text-slate-500 font-bold rounded-xl flex items-center justify-center gap-2 cursor-not-allowed transition">
+          <i data-lucide="download" class="w-4 h-4"></i> Unduh Photo Strip
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <canvas id="offscreenCanvas" class="hidden"></canvas>
+
+  <script>
+    lucide.createIcons();
+    
+    let peer = null;
+    let conn = null;
+    let localStream = null;
+    let capturedSlots = [];
+
+    let currentFrameBg = '#1e293b';
+    let currentFrameText = '#ffffff';
+    let currentFilter = 'filter-normal';
+
+    const localVideo = document.getElementById('localVideo');
+    const remoteVideo = document.getElementById('remoteVideo');
+    const remotePlaceholder = document.getElementById('remotePlaceholder');
+
+    async function initCamera() {
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: true });
+        localVideo.srcObject = localStream;
+      } catch (err) {
+        alert("Gagal mengkoneksikan kamera: " + err.message);
+      }
+    }
+
+    function createRoom() {
+      const roomId = Math.random().toString(36).substring(2, 8).toUpperCase();
+      initPeer(roomId);
+    }
+
+    function joinRoom() {
+      const roomId = document.getElementById('roomInput').value.trim().toUpperCase();
+      if (!roomId) return alert("Masukkan kode room terlebih dahulu!");
+      initPeer(null, roomId);
+    }
+
+    function initPeer(customId, connectToId = null) {
+      peer = new Peer(customId);
+
+      peer.on('open', (id) => {
+        document.getElementById('lobbyScreen').classList.add('hidden');
+        document.getElementById('boothScreen').classList.remove('hidden');
+        document.getElementById('statusBadge').classList.remove('hidden');
+        document.getElementById('statusBadge').classList.add('flex');
+        document.getElementById('displayRoomId').innerText = id;
+
+        initCamera().then(() => {
+          if (connectToId) connectToPeer(connectToId);
+        });
+      });
+
+      peer.on('call', (call) => {
+        call.answer(localStream);
+        call.on('stream', (remoteStream) => {
+          remoteVideo.srcObject = remoteStream;
+          remotePlaceholder.classList.add('hidden');
+          updateStatus(true);
+        });
+      });
+
+      peer.on('connection', (connection) => {
+        conn = connection;
+        setupDataListener();
+      });
+    }
+
+    function connectToPeer(targetId) {
+      const call = peer.call(targetId, localStream);
+      call.on('stream', (remoteStream) => {
+        remoteVideo.srcObject = remoteStream;
+        remotePlaceholder.classList.add('hidden');
+        updateStatus(true);
+      });
+
+      conn = peer.connect(targetId);
+      setupDataListener();
+    }
+
+    function setupDataListener() {
+      conn.on('open', () => updateStatus(true));
+      conn.on('data', (data) => {
+        if (data.type === 'START_SESSION') {
+          runPhotoboothSequence(false);
+        }
+      });
+    }
+
+    function updateStatus(connected) {
+      const dot = document.getElementById('statusDot');
+      const text = document.getElementById('statusText');
+      if (connected) {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse";
+        text.innerText = "Terhubung";
+      }
+    }
+
+    function copyRoomCode() {
+      const code = document.getElementById('displayRoomId').innerText;
+      navigator.clipboard.writeText(code);
+      alert("Kode Room berhasil disalin!");
+    }
+
+    function setFrameColor(bgColor, textColor) {
+      currentFrameBg = bgColor;
+      currentFrameText = textColor;
+      const strip = document.getElementById('stripPreview');
+      strip.style.backgroundColor = bgColor;
+      strip.style.color = textColor;
+    }
+
+    function changeFilter(filterClass) {
+      currentFilter = filterClass;
+      const videoBox = document.getElementById('videoContainer');
+      videoBox.className = `grid grid-cols-2 gap-3 aspect-[4/3] bg-black rounded-2xl overflow-hidden relative ${filterClass}`;
+    }
+
+    function updateFooterText(val) {
+      document.getElementById('stripFooterPreview').innerText = val || 'DUOBOOTH • 2026';
+    }
+
+    function startPhotoboothSession() {
+      if (conn && conn.open) {
+        conn.send({ type: 'START_SESSION' });
+      }
+      runPhotoboothSequence(true);
+    }
+
+    async function runPhotoboothSequence(isInitiator) {
+      const snapBtn = document.getElementById('snapBtn');
+      snapBtn.disabled = true;
+      snapBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      capturedSlots = [];
+
+      for (let i = 1; i <= 3; i++) {
+        await runCountdown(3);
+        const frameData = captureCombinedFrame();
+        capturedSlots.push(frameData);
+        
+        const slotEl = document.getElementById(`slot${i}`);
+        slotEl.innerHTML = `<img src="${frameData}" class="w-full h-full object-cover rounded-md" />`;
+      }
+
+      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+      
+      const dlBtn = document.getElementById('downloadBtn');
+      dlBtn.disabled = false;
+      dlBtn.className = "w-64 py-3.5 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-bold rounded-xl shadow-lg shadow-pink-500/20 flex items-center justify-center gap-2 transition cursor-pointer";
+
+      snapBtn.disabled = false;
+      snapBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+    }
+
+    function runCountdown(seconds) {
+      return new Promise((resolve) => {
+        const overlay = document.getElementById('countdownOverlay');
+        const numText = document.getElementById('countdownNumber');
+        overlay.classList.remove('hidden');
+        
+        let current = seconds;
+        numText.innerText = current;
+
+        const timer = setInterval(() => {
+          current--;
+          if (current > 0) {
+            numText.innerText = current;
+          } else {
+            clearInterval(timer);
+            overlay.classList.add('hidden');
+            resolve();
+          }
+        }, 1000);
+      });
+    }
+
+    function captureCombinedFrame() {
+  const canvas = document.getElementById('offscreenCanvas');
+  const ctx = canvas.getContext('2d');
+
+  canvas.width = 1280;
+  canvas.height = 720;
+
+     if (currentFilter === 'filter-bw') ctx.filter = 'grayscale(100%)';
+  else if (currentFilter === 'filter-sepia') ctx.filter = 'sepia(60%) contrast(95%)';
+  else if (currentFilter === 'filter-vintage') ctx.filter = 'sepia(30%) hue-rotate(-30deg) saturate(140%)';
+  else if (currentFilter === 'filter-mono') ctx.filter = 'grayscale(100%) contrast(150%)';
+  else ctx.filter = 'none';
+
+  const isRemoteActive = remoteVideo.srcObject && remoteVideo.readyState >= 2;
+
+      if (!isRemoteActive) {
+
+    ctx.save();
+    ctx.scale(-1, 1);
+    drawPropocionalVideo(ctx, localVideo, -canvas.width, 0, canvas.width, canvas.height);
+    ctx.restore();
+  } else {
+    const halfWidth = canvas.width / 2;
+
+    ctx.save();
+    ctx.scale(-1, 1);
+    drawPropocionalVideo(ctx, localVideo, -halfWidth, 0, halfWidth, canvas.height);
+    ctx.restore();
+
+    ctx.save();
+    ctx.scale(-1, 1);
+    drawPropocionalVideo(ctx, remoteVideo, -canvas.width, 0, halfWidth, canvas.height);
+    ctx.restore();
+
+    ctx.filter = 'none';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(halfWidth - 2, 0, 4, canvas.height);
+  }
+
+  return canvas.toDataURL('image/png');
+
+    }
+
+    function drawPropocionalVideo(ctx, videoEl, x, y, width, height) {
+  const vWidth = videoEl.videoWidth || 1280;
+  const vHeight = videoEl.videoHeight || 720;
+  
+  const targetRatio = width / height;
+  const videoRatio = vWidth / vHeight;
+
+  let sWidth = vWidth;
+  let sHeight = vHeight;
+  let sx = 0;
+  let sy = 0;
+
+  if (videoRatio > targetRatio) {
+    sWidth = vHeight * targetRatio;
+    sx = (vWidth - sWidth) / 2;
+  } else {
+    sHeight = vWidth / targetRatio;
+    sy = (vHeight - sHeight) / 2;
+  }
+
+  ctx.drawImage(videoEl, sx, sy, sWidth, sHeight, x, y, width, height);
+}
+
+function renderWithSolidColor() {
+  const stripCanvas = document.createElement('canvas');
+  const ctx = stripCanvas.getContext('2d');
+
+  const itemWidth = 800;
+  const itemHeight = 450; 
+  const padding = 40;
+  const topPadding = 50;
+  const footerHeight = 120;
+
+  stripCanvas.width = itemWidth + (padding * 2); // 880px
+  stripCanvas.height = topPadding + (itemHeight * 3) + (padding * 2) + footerHeight; // 1650px
+
+  ctx.fillStyle = currentFrameBg;
+  ctx.fillRect(0, 0, stripCanvas.width, stripCanvas.height);
+
+  let loadedCount = 0;
+  capturedSlots.forEach((dataUrl, idx) => {
+    const img = new Image();
+    img.onload = () => {
+      const yPos = topPadding + idx * (itemHeight + padding);
+
+      ctx.drawImage(img, padding, yPos, itemWidth, itemHeight);
+      loadedCount++;
+
+      if (loadedCount === 3) {
+        const footerText = document.getElementById('stripFooterPreview')?.innerText || 'DUOBOOTH • 2026';
+        ctx.fillStyle = currentFrameText;
+        ctx.font = 'bold 26px "Space Grotesk", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(footerText, stripCanvas.width / 2, stripCanvas.height - 45);
+
+        triggerFileDownload(stripCanvas);
+      }
+    };
+    img.src = dataUrl;
+  });
+}
+    function downloadStrip() {
+      if (capturedSlots.length < 3) return;
+
+      const stripCanvas = document.createElement('canvas');
+      const ctx = stripCanvas.getContext('2d');
+
+      const itemWidth = 800;
+      const itemHeight = 450;
+      const padding = 40;
+      const topPadding = 40;
+      const footerHeight = 120;
+
+      stripCanvas.width = itemWidth + (padding * 2);
+      stripCanvas.height = topPadding + (itemHeight * 3) + (padding * 2) + footerHeight;
+
+      ctx.fillStyle = currentFrameBg;
+      ctx.fillRect(0, 0, stripCanvas.width, stripCanvas.height);
+
+      let loadedCount = 0;
+      capturedSlots.forEach((dataUrl, idx) => {
+        const img = new Image();
+        img.onload = () => {
+          const yPos = topPadding + idx * (itemHeight + padding);
+
+          ctx.drawImage(img, padding, yPos, itemWidth, itemHeight);
+          loadedCount++;
+
+          if (loadedCount === 3) {
+            const footerText = document.getElementById('stripFooterPreview').innerText;
+            ctx.fillStyle = currentFrameText;
+            ctx.font = 'bold 28px "Space Grotesk", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(footerText, stripCanvas.width / 2, stripCanvas.height - 50);
+
+            const link = document.createElement('a');
+            link.download = `DuoBooth-Strip-${Date.now()}.png`;
+            link.href = stripCanvas.toDataURL('image/png');
+            link.click();
+          }
+        };
+        img.src = dataUrl;
+      });
+    }
+  </script>
+</body>
+</html>>
